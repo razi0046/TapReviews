@@ -8,9 +8,9 @@ import { Business } from './types';
 import { businessService, INITIAL_BUSINESSES } from './services/businessService';
 import { parseReviewPath, parsePublicBusinessRoute } from './utils/slugify';
 import { CustomerReviewPage } from './components/CustomerReviewPage';
+import { ReviewExitScreen } from './components/ReviewExitScreen';
 import { AdminAuthGuard } from './components/AdminAuthGuard';
 import { TapReviewsLogo } from './components/TapReviewsLogo';
-import { CategoryBadge } from './utils/categoryMeta';
 import { Crown, QrCode, Shield, ExternalLink, ArrowRight, Store, AlertCircle, Sparkles } from 'lucide-react';
 
 export default function App() {
@@ -21,15 +21,25 @@ export default function App() {
   const [isLoadingBusiness, setIsLoadingBusiness] = useState<boolean>(true);
   const [businessNotFound, setBusinessNotFound] = useState<boolean>(false);
   const [allBusinesses, setAllBusinesses] = useState<Business[]>([]);
+  const [isReviewExited, setIsReviewExited] = useState<boolean>(false);
 
   // Listen to popstate (browser back/forward navigation)
   useEffect(() => {
-    const handlePopState = () => {
+    const handlePopState = (event: PopStateEvent) => {
+      if (isReviewExited || event.state?.tapReviewsExited) {
+        setIsReviewExited(true);
+        try {
+          window.history.pushState({ tapReviewsExited: true }, '', window.location.href);
+        } catch {
+          // Ignore history API errors
+        }
+        return;
+      }
       setCurrentPath(window.location.pathname);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [isReviewExited]);
 
   // Sync state and load data whenever currentPath changes
   useEffect(() => {
@@ -84,11 +94,16 @@ export default function App() {
   // Client-side router navigation helper
   const navigateTo = (path: string) => {
     if (typeof window !== 'undefined') {
+      setIsReviewExited(false);
       window.history.pushState({}, '', path);
       setCurrentPath(path);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
+
+  if (isReviewExited) {
+    return <ReviewExitScreen />;
+  }
 
   const reviewRouteInfo = parsePublicBusinessRoute(currentPath);
   const isAdminRoute = currentPath === '/admin' || currentPath.startsWith('/admin');
@@ -180,7 +195,7 @@ export default function App() {
     return (
       <CustomerReviewPage
         business={business}
-        onClose={() => navigateTo('/')}
+        onClose={() => setIsReviewExited(true)}
         onAdminClick={() => navigateTo('/admin')}
       />
     );
@@ -229,42 +244,6 @@ export default function App() {
             <span className="text-xs text-[#8E8E93]">
               {allBusinesses.length} Active Businesses
             </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {allBusinesses.map((biz) => (
-              <div
-                key={biz.id}
-                onClick={() => navigateTo(`/business/${biz.slug}`)}
-                className="bg-white rounded-2xl border border-[#ECEAE4] p-4 shadow-xs hover:shadow-md hover:border-[#1C1C1E] transition-all cursor-pointer flex flex-col justify-between group"
-              >
-                <div className="space-y-3">
-                  <div className="aspect-[16/9] w-full rounded-xl overflow-hidden bg-[#FAF9F5] border border-[#ECEAE4]">
-                    <img
-                      src={biz.hero_image_url}
-                      alt={biz.business_name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm text-[#1C1C1E] group-hover:text-[#C5A059] transition-colors">
-                      {biz.business_name}
-                    </h4>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <CategoryBadge category={biz.business_category} className="px-2 py-0 text-[10px]" />
-                    </div>
-                    <p className="text-[10px] uppercase tracking-wider font-semibold text-[#8E8E93] mt-1.5 line-clamp-1">
-                      {biz.tagline || 'AUTHENTIC STOREFRONT'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-3 mt-2 border-t border-[#F2EFE8] flex items-center justify-between text-xs font-semibold text-[#1C1C1E]">
-                  <span>Launch Review UI</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                </div>
-              </div>
-            ))}
           </div>
         </div>
 

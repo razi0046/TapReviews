@@ -2,8 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Business, SatisfactionLevel, ReviewTemplate } from '../types';
 import { businessService } from '../services/businessService';
 import { getCharacterCountFeedback, isValidHttpUrl } from '../utils/slugify';
+import { attemptCloseReviewTab } from '../utils/closeTab';
 import { getRecentSuggestionIds, recordDisplayedSuggestionId } from '../utils/recentSuggestions';
 import { CategoryBadge } from '../utils/categoryMeta';
+import { ReviewExitScreen } from './ReviewExitScreen';
 import {
   Crown,
   X,
@@ -43,7 +45,16 @@ export const CustomerReviewPage: React.FC<CustomerReviewPageProps> = ({
   const [showManualCopyModal, setShowManualCopyModal] = useState<boolean>(false);
   const [modalCopied, setModalCopied] = useState<boolean>(false);
   const [showDismissConfirm, setShowDismissConfirm] = useState<boolean>(false);
+  const [hasExited, setHasExited] = useState<boolean>(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const handleCloseReviewPage = () => {
+    setShowDismissConfirm(false);
+    attemptCloseReviewTab(typeof window !== 'undefined' ? window : null, () => {
+      setHasExited(true);
+      if (onClose) onClose();
+    });
+  };
 
   // Load rotating review suggestion whenever selected satisfaction or rotation counter changes
   useEffect(() => {
@@ -166,6 +177,10 @@ export const CustomerReviewPage: React.FC<CustomerReviewPageProps> = ({
       icon: <Frown className="w-5 h-5 sm:w-6 sm:h-6" />,
     },
   ];
+
+  if (hasExited) {
+    return <ReviewExitScreen />;
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF9F5] text-[#1C1C1E] flex flex-col items-center justify-start py-4 px-3 sm:px-6 md:py-10">
@@ -613,10 +628,7 @@ export const CustomerReviewPage: React.FC<CustomerReviewPageProps> = ({
                 Continue Review
               </button>
               <button
-                onClick={() => {
-                  setShowDismissConfirm(false);
-                  if (onClose) onClose();
-                }}
+                onClick={handleCloseReviewPage}
                 className="py-3 px-4 bg-[#FAF9F6] border border-[#E5E2DA] text-[#636366] rounded-xl text-xs font-medium hover:text-[#1C1C1E]"
               >
                 Close
